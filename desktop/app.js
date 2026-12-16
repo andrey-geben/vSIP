@@ -15,6 +15,9 @@ const $ = (id) => document.getElementById(id);
 const STUN_URLS = [
   "stun:stun.l.google.com:19302",
   "stun:stun1.l.google.com:19302",
+  "stun:stun.cloudflare.com:3478",
+  "stun:stun.sipnet.ru:3478",
+  "stun:stun.miwifi.com:3478",
 ];
 const ICE_GATHERING_TIMEOUT_MS = 8000;
 const MAX_CHAT_LENGTH = 8000;
