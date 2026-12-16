@@ -30,6 +30,10 @@ const state = {
   safety: null,
   connected: false,
   messages: [],
+  call: { status: "IDLE", id: null, video: false, micMuted: false },
+  localAudioStream: null,
+  localAudioTrack: null,
+  remoteStream: null,
 };
 
 function showView(name) {
@@ -174,6 +178,18 @@ function addMessage(message) {
 }
 
 function resetSession() {
+  if (state.localAudioStream) {
+    for (const track of state.localAudioStream.getTracks()) track.stop();
+  }
+  state.localAudioStream = null;
+  state.localAudioTrack = null;
+  state.remoteStream = null;
+  state.call = newCallState();
+  const remoteAudio = $("remote-audio");
+  remoteAudio.pause();
+  remoteAudio.srcObject = null;
+  updateCallUi();
+
   const channel = state.channel;
   state.channel = null;
   if (channel) {
@@ -267,6 +283,15 @@ function createPeerConnection() {
   pc.onicecandidateerror = (event) => {
     console.warn("ICE candidate error", event.errorCode, event.errorText, event.url);
   };
+  pc.ontrack = (event) => {
+    if (state.pc !== pc || event.track.kind !== "audio") return;
+    const stream = event.streams[0];
+    state.remoteStream =
+      stream && stream.getTracks().length > 0
+        ? stream
+        : new MediaStream([event.track]);
+    updateCallUi();
+  };
   return pc;
 }
 
@@ -302,6 +327,7 @@ function enterSession(pc, channel) {
     "Канал vSIP / DataChannel открыт. Сообщения идут напрямую.";
   showView("session");
   setChatEnabled(true);
+  updateCallUi();
   renderMessages();
   $("chat-input").focus();
 }
@@ -316,8 +342,10 @@ function attachDataChannel(channel, pc) {
   channel.onclose = () => {
     if (state.channel !== channel) return;
     state.connected = false;
+    if (state.call.status !== "IDLE") endCallLocally();
     setPill("не подключено");
     setChatEnabled(false);
+    updateCallUi();
     if (document.body.dataset.view === "session") {
       setStatus("session-status", "Соединение закрыто");
       $("chat-hint").textContent = "Собеседник закрыл сессию или связь пропала.";
@@ -349,7 +377,12 @@ async function handleChannelMessage(data) {
     console.warn("Некорректное сообщение DataChannel");
     return;
   }
-  if (!json || json.v !== 1 || json.type !== "chat") return;
+  if (!json || json.v !== 1) return;
+  if (json.type === "call") {
+    await handleCallMessage(json);
+    return;
+  }
+  if (json.type !== "chat") return;
   if (typeof json.text !== "string" || json.text.length === 0) return;
   if (json.text.length > MAX_CHAT_LENGTH) return;
   addMessage({
@@ -395,6 +428,303 @@ function sendChat() {
   });
   $("chat-input").value = "";
   $("chat-input").focus();
+}
+
+function newCallState() {
+  return { status: "IDLE", id: null, video: false, micMuted: false };
+}
+
+function sendCall(action, callId, extra = {}) {
+  const channel = state.channel;
+  if (!channel || channel.readyState !== "open") return false;
+  try {
+    channel.send(
+      JSON.stringify({ v: 1, type: "call", action, callId, ...extra }),
+    );
+    return true;
+  } catch (error) {
+    console.warn("Не удалось отправить call-сообщение", error);
+    return false;
+  }
+}
+
+function syncRemoteAudio() {
+  const audio = $("remote-audio");
+  if (state.call.status !== "IDLE" && state.remoteStream) {
+    if (audio.srcObject !== state.remoteStream) audio.srcObject = state.remoteStream;
+    audio.play().catch((error) =>
+      console.warn("Не удалось воспроизвести удалённый звук", error),
+    );
+  } else {
+    audio.pause();
+    audio.srcObject = null;
+  }
+}
+
+function updateCallUi() {
+  const status = state.call.status;
+  const active = status !== "IDLE";
+  $("call-card").classList.toggle("hidden", !active);
+  $("chat-card").classList.toggle("hidden", active);
+  $("btn-call-audio").disabled = !state.connected || active;
+  const toggle = (id, visible) => $(id).classList.toggle("hidden", !visible);
+  toggle("btn-call-accept", status === "INCOMING");
+  toggle("btn-call-reject", status === "INCOMING");
+  toggle("btn-call-cancel", status === "OUTGOING");
+  toggle("btn-call-mute", status === "NEGOTIATING" || status === "ACTIVE");
+  toggle("btn-call-hangup", status === "NEGOTIATING" || status === "ACTIVE");
+  const titles = {
+    INCOMING: "Входящий звонок",
+    OUTGOING: "Вызов…",
+    NEGOTIATING: "Соединение…",
+    ACTIVE: "Голосовой звонок",
+  };
+  $("call-title").textContent = titles[status] ?? "";
+  $("call-subtitle").textContent = active
+    ? (state.peer?.displayName ?? "Собеседник")
+    : "";
+  $("btn-call-mute").textContent = state.call.micMuted ? "Мик. выкл." : "Мик. вкл.";
+  const notes = {
+    INCOMING: "Входящий голосовой звонок. Примите или отклоните.",
+    OUTGOING: "Ждём ответа собеседника…",
+    NEGOTIATING: "Соединение…",
+    ACTIVE: "Аудио идёт напрямую через WebRTC. Микрофон передаётся собеседнику.",
+  };
+  $("call-note").textContent = notes[status] ?? "";
+  syncRemoteAudio();
+}
+
+function endCallLocally(message = null, isError = false) {
+  if (state.localAudioTrack) state.localAudioTrack.enabled = false;
+  state.call = newCallState();
+  updateCallUi();
+  if (message) setStatus("session-status", message, isError);
+}
+
+function abortCall(message) {
+  const callId = state.call.id;
+  if (callId) sendCall("hangup", callId);
+  endCallLocally(message, true);
+}
+
+async function ensureLocalAudio() {
+  if (state.localAudioTrack && state.localAudioTrack.readyState === "live") {
+    state.localAudioTrack.enabled = !state.call.micMuted;
+    return state.localAudioTrack;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("Микрофон недоступен в этом браузере");
+  }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+      video: false,
+    });
+  } catch (error) {
+    throw new Error(
+      "Нет доступа к микрофону: " +
+        (error?.name === "NotAllowedError"
+          ? "разрешите доступ в браузере"
+          : errorText(error)),
+    );
+  }
+  const track = stream.getAudioTracks()[0];
+  if (!track) throw new Error("Микрофон не найден");
+  if (!state.pc) {
+    track.stop();
+    throw new Error("Соединение не создано");
+  }
+  state.localAudioStream = stream;
+  state.localAudioTrack = track;
+  state.pc.addTrack(track, stream);
+  track.enabled = !state.call.micMuted;
+  return track;
+}
+
+function startAudioCall() {
+  if (!state.connected || !state.pc || state.call.status !== "IDLE") return;
+  const callId = crypto.randomUUID();
+  state.call = {
+    status: "OUTGOING",
+    id: callId,
+    video: false,
+    micMuted: false,
+  };
+  updateCallUi();
+  if (!sendCall("invite", callId, { video: false })) {
+    endCallLocally("Не удалось отправить приглашение к звонку", true);
+  }
+}
+
+async function acceptIncomingCall() {
+  if (state.call.status !== "INCOMING") return;
+  const callId = state.call.id;
+  if (!callId) return;
+  state.call.status = "NEGOTIATING";
+  updateCallUi();
+  try {
+    await ensureLocalAudio();
+    if (state.call.id !== callId) return;
+    if (!sendCall("accept", callId)) {
+      throw new Error("Не удалось отправить ответ на звонок");
+    }
+  } catch (error) {
+    if (state.call.id === callId) {
+      abortCall(`Не удалось принять звонок: ${errorText(error)}`);
+    }
+  }
+}
+
+function rejectIncomingCall() {
+  if (state.call.status !== "INCOMING") return;
+  const callId = state.call.id;
+  if (callId) sendCall("reject", callId);
+  endCallLocally("Вызов отклонён");
+}
+
+function endCall() {
+  if (state.call.status === "IDLE") return;
+  const callId = state.call.id;
+  if (callId) sendCall("hangup", callId);
+  endCallLocally("Вызов завершён");
+}
+
+function toggleMicMuted() {
+  if (
+    state.call.status !== "NEGOTIATING" &&
+    state.call.status !== "ACTIVE"
+  ) return;
+  if (!state.localAudioTrack) return;
+  state.call.micMuted = !state.call.micMuted;
+  state.localAudioTrack.enabled = !state.call.micMuted;
+  updateCallUi();
+}
+
+async function beginOutgoingCallNegotiation(callId) {
+  try {
+    await ensureLocalAudio();
+    if (state.call.id !== callId || state.call.status !== "NEGOTIATING") return;
+    const pc = state.pc;
+    if (!pc) throw new Error("Соединение не создано");
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    if (state.call.id !== callId) return;
+    if (!pc.localDescription) throw new Error("Локальный SDP не готов");
+    if (!sendCall("offer", callId, { sdp: pc.localDescription.sdp })) {
+      throw new Error("Не удалось отправить offer");
+    }
+  } catch (error) {
+    if (state.call.id === callId) {
+      abortCall(`Не удалось начать звонок: ${errorText(error)}`);
+    }
+  }
+}
+
+async function handleRemoteCallOffer(callId, sdp) {
+  try {
+    await ensureLocalAudio();
+    if (state.call.id !== callId || state.call.status !== "NEGOTIATING") return;
+    const pc = state.pc;
+    if (!pc) throw new Error("Соединение не создано");
+    await pc.setRemoteDescription({ type: "offer", sdp });
+    const answer = await pc.createAnswer();
+    await pc.setLocalDescription(answer);
+    if (state.call.id !== callId) return;
+    if (!pc.localDescription) throw new Error("Локальный SDP не готов");
+    if (!sendCall("answer", callId, { sdp: pc.localDescription.sdp })) {
+      throw new Error("Не удалось отправить answer");
+    }
+    state.call.status = "ACTIVE";
+    updateCallUi();
+  } catch (error) {
+    if (state.call.id === callId) {
+      abortCall(`Не удалось принять медиа-поток: ${errorText(error)}`);
+    }
+  }
+}
+
+async function handleRemoteCallAnswer(callId, sdp) {
+  try {
+    if (state.call.id !== callId || state.call.status !== "NEGOTIATING") return;
+    const pc = state.pc;
+    if (!pc) throw new Error("Соединение не создано");
+    await pc.setRemoteDescription({ type: "answer", sdp });
+    if (state.call.id !== callId) return;
+    state.call.status = "ACTIVE";
+    updateCallUi();
+  } catch (error) {
+    if (state.call.id === callId) {
+      abortCall(`Не удалось применить answer: ${errorText(error)}`);
+    }
+  }
+}
+
+async function handleCallMessage(json) {
+  const action = typeof json.action === "string" ? json.action : "";
+  const callId = typeof json.callId === "string" ? json.callId : "";
+  if (!callId) return;
+  switch (action) {
+    case "invite": {
+      if (Boolean(json.video)) {
+        sendCall("reject", callId);
+        setStatus(
+          "session-status",
+          "Видеозвонки в Windows-клиенте пока не поддерживаются",
+          true,
+        );
+        return;
+      }
+      if (state.call.status !== "IDLE") {
+        sendCall("reject", callId);
+        if (state.call.status === "OUTGOING" && state.call.id) {
+          sendCall("hangup", state.call.id);
+          endCallLocally("Одновременный вызов — попробуйте снова", true);
+        }
+        return;
+      }
+      state.call = { status: "INCOMING", id: callId, video: false, micMuted: false };
+      updateCallUi();
+      return;
+    }
+    case "accept": {
+      if (callId !== state.call.id || state.call.status !== "OUTGOING") return;
+      state.call.status = "NEGOTIATING";
+      updateCallUi();
+      await beginOutgoingCallNegotiation(callId);
+      return;
+    }
+    case "offer": {
+      if (callId !== state.call.id || state.call.status !== "NEGOTIATING") return;
+      const sdp = typeof json.sdp === "string" ? json.sdp : "";
+      if (!sdp) return;
+      await handleRemoteCallOffer(callId, sdp);
+      return;
+    }
+    case "answer": {
+      if (callId !== state.call.id || state.call.status !== "NEGOTIATING") return;
+      const sdp = typeof json.sdp === "string" ? json.sdp : "";
+      if (!sdp) return;
+      await handleRemoteCallAnswer(callId, sdp);
+      return;
+    }
+    case "reject": {
+      if (callId !== state.call.id) return;
+      endCallLocally("Вызов отклонён");
+      return;
+    }
+    case "hangup": {
+      if (callId !== state.call.id) return;
+      endCallLocally("Вызов завершён");
+      return;
+    }
+    default:
+      return;
+  }
 }
 
 async function createOfferFlow() {
@@ -562,6 +892,12 @@ function bindUi() {
     event.preventDefault();
     sendChat();
   });
+  $("btn-call-audio").addEventListener("click", startAudioCall);
+  $("btn-call-accept").addEventListener("click", () => void acceptIncomingCall());
+  $("btn-call-reject").addEventListener("click", rejectIncomingCall);
+  $("btn-call-cancel").addEventListener("click", endCall);
+  $("btn-call-hangup").addEventListener("click", endCall);
+  $("btn-call-mute").addEventListener("click", toggleMicMuted);
   $("btn-edit-name").addEventListener("click", editName);
   $("btn-save-name").addEventListener("click", saveName);
   $("btn-cancel-name").addEventListener("click", () => {
@@ -576,6 +912,7 @@ function bindUi() {
 async function init() {
   bindUi();
   showView("home");
+  updateCallUi();
   try {
     state.identity = await getOrCreateIdentity();
     renderIdentity();
@@ -591,3 +928,50 @@ async function init() {
 }
 
 void init();
+
+// Небольшой read-only снимок для диагностики и браузерных автотестов.
+// Он не раскрывает ключи; используется только из этой локальной страницы.
+window.vsipPreview = {
+  snapshot() {
+    return {
+      view: document.body.dataset.view,
+      connected: state.connected,
+      call: { ...state.call },
+      localAudio: state.localAudioTrack
+        ? {
+            readyState: state.localAudioTrack.readyState,
+            enabled: state.localAudioTrack.enabled,
+            muted: state.localAudioTrack.muted,
+          }
+        : null,
+      remoteAudio: state.remoteStream
+        ? state.remoteStream.getAudioTracks().map((track) => ({
+            readyState: track.readyState,
+            muted: track.muted,
+          }))
+        : [],
+      messages: state.messages.length,
+    };
+  },
+  async audioStats() {
+    if (!state.pc) return null;
+    const stats = await state.pc.getStats();
+    const result = {
+      inboundAudioBytes: 0,
+      outboundAudioBytes: 0,
+      inboundAudioPackets: 0,
+      outboundAudioPackets: 0,
+    };
+    stats.forEach((report) => {
+      if (report.type === "inbound-rtp" && report.kind === "audio") {
+        result.inboundAudioBytes += report.bytesReceived ?? 0;
+        result.inboundAudioPackets += report.packetsReceived ?? 0;
+      }
+      if (report.type === "outbound-rtp" && report.kind === "audio") {
+        result.outboundAudioBytes += report.bytesSent ?? 0;
+        result.outboundAudioPackets += report.packetsSent ?? 0;
+      }
+    });
+    return result;
+  },
+};

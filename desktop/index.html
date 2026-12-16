@@ -123,7 +123,26 @@
       <div id="session-status" class="status" aria-live="polite">…</div>
     </div>
 
-    <div class="card chat-card">
+    <div id="call-card" class="card call-card hidden">
+      <div class="eyebrow">Звонок</div>
+      <div id="call-title" class="call-title" aria-live="polite">…</div>
+      <div id="call-subtitle" class="call-subtitle"></div>
+      <div class="call-actions">
+        <button id="btn-call-accept" class="button hidden" type="button">Принять</button>
+        <button id="btn-call-reject" class="button danger hidden" type="button">Отклонить</button>
+        <button id="btn-call-cancel" class="button danger hidden" type="button">Отменить</button>
+        <button id="btn-call-mute" class="button secondary hidden" type="button">Мик. вкл.</button>
+        <button id="btn-call-hangup" class="button danger hidden" type="button">Завершить</button>
+      </div>
+      <div id="call-note" class="hint"></div>
+    </div>
+    <audio id="remote-audio" autoplay playsinline></audio>
+
+    <div id="chat-card" class="card chat-card">
+      <div class="chat-toolbar">
+        <span class="eyebrow">Чат vSIP</span>
+        <button id="btn-call-audio" class="button small" type="button" disabled>Голосовой звонок</button>
+      </div>
       <div id="messages" class="messages" aria-live="polite">
         <div id="messages-empty" class="empty">Сообщений пока нет. Напишите первым.</div>
       </div>
@@ -136,7 +155,7 @@
   </section>
 
   <footer class="footer">
-    vSIP Desktop preview · WebRTC DataChannel · без собственного сервера и TURN
+    vSIP Desktop preview · WebRTC DataChannel + голос · без собственного сервера и TURN
   </footer>
 </main>
 <script type="module" src="app.js"></script>
