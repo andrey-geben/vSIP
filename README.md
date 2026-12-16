@@ -145,7 +145,8 @@ python serve.py
 [desktop/README.md](desktop/README.md).
 
 Проверено с реальным телефоном HUAWEI nova 12i (Android 12): подписанный
-offer/answer, совпавший код безопасности и чат в обе стороны через DataChannel.
+offer/answer, совпавший код безопасности, чат и голосовой звонок через DataChannel
+(на ПК — с тестовым аудиоисточником Chrome; качество физического микрофона не оценивалось).
 
 ## Статус
 
