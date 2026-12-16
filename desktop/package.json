@@ -6,6 +6,7 @@
   "type": "module",
   "description": "Windows WebRTC DataChannel client for vSIP",
   "license": "GPL-2.0-or-later",
+  "author": "Andrew Genben",
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
@@ -15,6 +16,7 @@
   "build": {
     "appId": "ru.andreygeben.vsip.desktop",
     "productName": "vSIP Desktop",
+    "copyright": "Copyright (C) 2026 Andrew Genben",
     "artifactName": "vSIP-Desktop-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "dist"

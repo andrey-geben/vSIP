@@ -13,7 +13,10 @@
       <div class="brand">vSIP <span>desktop</span></div>
       <div class="tagline">P2P через WebRTC · локальный Windows-клиент</div>
     </div>
-    <div id="connection-pill" class="pill">не подключено</div>
+    <div class="top-actions">
+      <div id="connection-pill" class="pill">не подключено</div>
+      <button id="btn-help" class="link-btn" type="button">Справка</button>
+    </div>
   </header>
 
   <section class="card identity" aria-label="Идентичность устройства">
@@ -154,8 +157,53 @@
     </div>
   </section>
 
+  <section id="view-help" class="view hidden">
+    <div class="section-head">
+      <button id="help-back" class="back" type="button">← Назад</button>
+      <h1>Справка и о программе</h1>
+    </div>
+
+    <div class="card prose">
+      <h2>Как подключиться</h2>
+      <ol>
+        <li>На первом устройстве нажмите «Создать приглашение».</li>
+        <li>Передайте код приглашения собеседнику через MAX, Telegram, SMS или другой канал — целиком, включая строку <code>VSIP1-OFFER</code>.</li>
+        <li>На втором устройстве откройте «Принять приглашение», вставьте код в поле «Код-приглашение» и нажмите «Создать ответ». Ответ начинается с <code>VSIP1-ANSWER</code>.</li>
+        <li>Верните ответ на первое устройство, вставьте в поле «Ответ собеседника» и нажмите «Подключиться по ответу».</li>
+        <li>После открытия канала сверьте шестизначный код безопасности на обоих экранах.</li>
+      </ol>
+      <p>QR-код на экране содержит тот же текст, что и поле кода. Приглашение можно также найти в локальной сети через Android-приложение.</p>
+    </div>
+
+    <div class="card prose">
+      <h2>Чат и звонки</h2>
+      <p>Чат идёт напрямую через WebRTC DataChannel. Для голосового звонка нажмите «Голосовой звонок» или примите вызов с телефона; браузер/приложение запросит доступ к микрофону. Кнопка «Мик. вкл./выкл.» отключает микрофон, «Завершить» завершает звонок.</p>
+      <p>Пока соединение установлено, чат и звонки используют один канал. После выхода из сеанса или разрыва связи для нового подключения нужен новый обмен приглашением.</p>
+    </div>
+
+    <div class="card prose">
+      <h2>Ограничения</h2>
+      <ul>
+        <li>Видеозвонки в Windows-клиенте пока не поддерживаются.</li>
+        <li>Нет собственного сервера и TURN. Связь возможна только напрямую; за симметричным NAT/CGNAT соединение может не установиться.</li>
+        <li>Пока P2P-канал не открыт, сообщения не доставляются; офлайн-очереди и push-уведомлений нет.</li>
+        <li>Сетевые участники видят IP-адреса друг друга; полной анонимности нет.</li>
+        <li>Ключ ECDSA P-256 в этой версии хранится в IndexedDB профиля приложения, а не в аппаратном хранилище Windows.</li>
+      </ul>
+    </div>
+
+    <div class="card prose">
+      <h2>Лицензия и авторские права</h2>
+      <p><strong>vSIP Desktop 0.1.0</strong> · Windows WebRTC-клиент.</p>
+      <p>Copyright © 2026 <strong>Andrew Genben</strong>.</p>
+      <p>Это свободное программное обеспечение: GNU General Public License, версия 2 или любая более поздняя (<strong>GPL-2.0-or-later</strong>). Текст лицензии — в файле <code>LICENSE</code> в репозитории.</p>
+      <p>Исходный код и выпуски: <a href="https://github.com/andrey-geben/vSIP" target="_blank" rel="noopener">github.com/andrey-geben/vSIP</a>.</p>
+      <p>Сторонние компоненты: Chromium/WebRTC (BSD и другие лицензии), Electron (MIT), qrcode-generator 2.0.4 (MIT). Уведомления — в <code>THIRD_PARTY_NOTICES.md</code> и файлах лицензий в составе дистрибутива.</p>
+    </div>
+  </section>
+
   <footer class="footer">
-    vSIP Desktop preview · WebRTC DataChannel + голос · без собственного сервера и TURN
+    vSIP Desktop 0.1.0 · © 2026 Andrew Genben · GPL-2.0-or-later · WebRTC напрямую, без TURN
   </footer>
 </main>
 <script type="module" src="app.js"></script>

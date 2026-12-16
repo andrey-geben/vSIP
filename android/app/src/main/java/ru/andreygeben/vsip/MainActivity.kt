@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import ru.andreygeben.vsip.core.AndroidDeviceIdentity
 import ru.andreygeben.vsip.core.CryptoUtil
 import ru.andreygeben.vsip.rtc.P2pMode
+import ru.andreygeben.vsip.ui.HelpScreen
 import ru.andreygeben.vsip.ui.P2pSessionScreen
 import ru.andreygeben.vsip.ui.SipScreen
 import ru.andreygeben.vsip.ui.VSipTheme
@@ -52,7 +53,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class AppScreen { HOME, OFFER, JOIN, SIP }
+private enum class AppScreen { HOME, OFFER, JOIN, SIP, HELP }
 
 @Composable
 private fun AppRoot(identity: AndroidDeviceIdentity) {
@@ -63,6 +64,7 @@ private fun AppRoot(identity: AndroidDeviceIdentity) {
             onCreateInvite = { screen = AppScreen.OFFER },
             onJoinInvite = { screen = AppScreen.JOIN },
             onOpenSip = { screen = AppScreen.SIP },
+            onOpenHelp = { screen = AppScreen.HELP },
         )
         AppScreen.OFFER -> P2pSessionScreen(
             identity = identity,
@@ -77,6 +79,9 @@ private fun AppRoot(identity: AndroidDeviceIdentity) {
         AppScreen.SIP -> SipScreen(
             onBack = { screen = AppScreen.HOME },
         )
+        AppScreen.HELP -> HelpScreen(
+            onBack = { screen = AppScreen.HOME },
+        )
     }
 }
 
@@ -86,6 +91,7 @@ private fun HomeScreen(
     onCreateInvite: () -> Unit,
     onJoinInvite: () -> Unit,
     onOpenSip: () -> Unit,
+    onOpenHelp: () -> Unit,
 ) {
     val context = LocalContext.current
     var copied by remember { mutableStateOf(false) }
@@ -147,6 +153,36 @@ private fun HomeScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Принять приглашение")
+                    }
+                }
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                ),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Справка и о программе",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = "Как подключиться и позвонить, ограничения, " +
+                            "лицензия и сведения об авторских правах.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = onOpenHelp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Открыть справку")
                     }
                 }
             }
@@ -283,6 +319,11 @@ private fun HomeScreen(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Идентичность привязана к ключу Android Keystore.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = "vSIP 1.0.0-alpha1 · © 2026 Andrew Genben · GPL-2.0-or-later",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -40,10 +40,18 @@ const state = {
 };
 
 function showView(name) {
-  for (const view of ["home", "offer", "join", "session"]) {
+  for (const view of ["home", "offer", "join", "session", "help"]) {
     $(`view-${view}`).classList.toggle("hidden", view !== name);
   }
   document.body.dataset.view = name;
+}
+
+let helpReturnView = "home";
+
+function openHelp() {
+  const current = document.body.dataset.view;
+  if (current !== "help") helpReturnView = current;
+  showView("help");
 }
 
 function setStatus(id, text, error = false) {
@@ -901,6 +909,10 @@ function bindUi() {
   $("btn-call-cancel").addEventListener("click", endCall);
   $("btn-call-hangup").addEventListener("click", endCall);
   $("btn-call-mute").addEventListener("click", toggleMicMuted);
+  $("btn-help").addEventListener("click", openHelp);
+  $("help-back").addEventListener("click", () => {
+    showView(helpReturnView || "home");
+  });
   $("btn-edit-name").addEventListener("click", editName);
   $("btn-save-name").addEventListener("click", saveName);
   $("btn-cancel-name").addEventListener("click", () => {

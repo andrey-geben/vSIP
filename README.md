@@ -160,4 +160,6 @@ offer/answer, совпавший код безопасности, чат и го
 
 Проект распространяется под **GNU General Public License v2.0 или любой более поздней версии** (`GPL-2.0-or-later`). Полный текст — в [LICENSE](LICENSE).
 
+Copyright (C) 2026 **Andrew Genben**.
+
 Выбор связан с PJSIP, который используется в Android SIP-режиме и старом Windows-софтфоне и распространяется под GPL v2+ либо по коммерческой лицензии. Список основных сторонних компонентов — в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
