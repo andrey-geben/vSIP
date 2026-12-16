@@ -1,6 +1,7 @@
 package ru.andreygeben.vsip.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -125,13 +126,10 @@ class SignalingCodecTest {
     }
 
     @Test
-    fun sharedOfferWithDownloadLinkParsesAndBindsAnswer() {
+    fun sharedOfferCodeParsesAndBindsAnswer() {
         val offerCode = SignalingCodec.createOffer(alice, sdp)
-        val message = InviteShareText.forSharing(
-            offerCode,
-            includeDownloadLink = true,
-        )
-        assertTrue(message.contains(ProjectLinks.APK_DOWNLOAD_URL))
+        val message = InviteShareText.forSharing(offerCode)
+        assertFalse(message.contains("http"))
 
         val offer = SignalingCodec.parseOffer(message)
         assertEquals(offerCode, offer.code)
@@ -150,10 +148,7 @@ class SignalingCodecTest {
     fun sharedAnswerWithExtraTextParses() {
         val offerCode = SignalingCodec.createOffer(alice, sdp)
         val answerCode = SignalingCodec.createAnswer(bob, offerCode, sdp)
-        val message = InviteShareText.forSharing(
-            answerCode,
-            includeDownloadLink = false,
-        )
+        val message = InviteShareText.forSharing(answerCode)
 
         val answer = SignalingCodec.parseAnswer(
             message,

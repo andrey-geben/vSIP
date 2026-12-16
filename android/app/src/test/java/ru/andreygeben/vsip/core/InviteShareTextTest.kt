@@ -2,7 +2,6 @@ package ru.andreygeben.vsip.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class InviteShareTextTest {
@@ -10,27 +9,26 @@ class InviteShareTextTest {
     private val answerCode = "VSIP1-ANSWER\nkey=abc\nsig=def"
 
     @Test
-    fun invitationContainsDownloadLink() {
-        val message = InviteShareText.forSharing(
-            offerCode,
-            includeDownloadLink = true,
-        )
+    fun invitationShareContainsOnlyCode() {
+        val message = InviteShareText.forSharing(offerCode)
 
-        assertTrue(message.startsWith(offerCode))
-        assertTrue(message.contains(ProjectLinks.APK_DOWNLOAD_URL))
-        assertTrue(message.contains("Код-приглашение"))
+        assertEquals(offerCode, message)
+        assertFalse(message.contains("http"))
         assertEquals(offerCode, SignalingCodec.extractCode(message))
     }
 
     @Test
-    fun answerDoesNotAdvertiseDownload() {
-        val message = InviteShareText.forSharing(
-            answerCode,
-            includeDownloadLink = false,
-        )
+    fun answerShareContainsOnlyCode() {
+        val message = InviteShareText.forSharing(answerCode)
 
-        assertTrue(message.startsWith(answerCode))
-        assertFalse(message.contains(ProjectLinks.APK_DOWNLOAD_URL))
+        assertEquals(answerCode, message)
+        assertFalse(message.contains("http"))
         assertEquals(answerCode, SignalingCodec.extractCode(message))
+    }
+
+    @Test
+    fun connectPromptIsPlainTextWithoutLink() {
+        assertEquals("Выходи на связь", InviteShareText.CALL_TO_CONNECT)
+        assertFalse(InviteShareText.CALL_TO_CONNECT.contains("http"))
     }
 }
