@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>vSIP Desktop</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-view="home">
+<main class="shell">
+  <header class="top">
+    <div>
+      <div class="brand">vSIP <span>desktop</span></div>
+      <div class="tagline">P2P через WebRTC · локальный Windows-клиент</div>
+    </div>
+    <div id="connection-pill" class="pill">не подключено</div>
+  </header>
+
+  <section class="card identity" aria-label="Идентичность устройства">
+    <div class="identity-row">
+      <div>
+        <div class="eyebrow">Это устройство</div>
+        <div id="identity-name" class="identity-name">Загрузка…</div>
+      </div>
+      <button id="btn-edit-name" class="link-btn" type="button">Изменить имя</button>
+    </div>
+    <div class="meta">ID: <code id="identity-device-id">…</code></div>
+    <div id="identity-warning" class="notice warning hidden"></div>
+    <div id="identity-edit" class="row hidden">
+      <input id="name-input" maxlength="64" autocomplete="off" aria-label="Имя устройства">
+      <button id="btn-save-name" class="button small" type="button">Сохранить</button>
+      <button id="btn-cancel-name" class="button small secondary" type="button">Отмена</button>
+    </div>
+    <div class="hint">Ключ ECDSA P-256 создан в браузере. Для preview он хранится в IndexedDB этого origin, а не в AndroidKeyStore.</div>
+  </section>
+
+  <section id="view-home" class="view">
+    <div class="choices">
+      <button id="btn-start-offer" class="choice" type="button">
+        <span class="choice-kicker">1</span>
+        <span class="choice-title">Создать приглашение</span>
+        <span class="choice-text">Этот компьютер — инициатор. Получите подписанный код или QR и передайте собеседнику.</span>
+      </button>
+      <button id="btn-start-join" class="choice" type="button">
+        <span class="choice-kicker">2</span>
+        <span class="choice-title">Принять приглашение</span>
+        <span class="choice-text">Вставьте код с телефона или другого vSIP-устройства и создайте ответ.</span>
+      </button>
+    </div>
+    <div class="card prose">
+      <h2>Что происходит</h2>
+      <p>Коды offer/answer подписаны ключом устройства, SDP сжат и упакован в обычный текст. Между устройствами устанавливается прямой WebRTC DataChannel через публичный STUN; собственного сервера и TURN нет.</p>
+      <p>Сейчас это <strong>preview для локальной проверки чата</strong>. Звонки и видео в Windows-клиенте ещё не реализованы; их можно добавить следующим шагом. Код использует тот же формат, что Android-приложение vSIP.</p>
+      <p class="hint">Если устройства в одной Wi-Fi-сети, соединение обычно устанавливается по локальным ICE-кандидатам. За симметричным NAT без TURN соединение может не установиться.</p>
+    </div>
+  </section>
+
+  <section id="view-offer" class="view hidden">
+    <div class="section-head">
+      <button id="offer-back" class="back" type="button">← Назад</button>
+      <h1>Приглашение</h1>
+    </div>
+    <p id="offer-status" class="status" aria-live="polite">…</p>
+
+    <div id="offer-code-wrap" class="card hidden">
+      <div class="label">Ваш код-приглашение</div>
+      <div id="offer-qr" class="qr" aria-label="QR-код приглашения"></div>
+      <textarea id="offer-code" class="code" readonly rows="6" aria-label="Код-приглашение"></textarea>
+      <div class="row">
+        <button id="btn-copy-offer" class="button secondary" type="button">Скопировать код</button>
+        <span id="offer-copy-hint" class="hint" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <div id="offer-answer-wrap" class="card hidden">
+      <label for="answer-input" class="label">Ответ собеседника</label>
+      <textarea id="answer-input" class="code" rows="5" spellcheck="false"
+        placeholder="Вставьте код-ответ или сообщение целиком"></textarea>
+      <button id="btn-apply-answer" class="button" type="button">Подключиться по ответу</button>
+    </div>
+  </section>
+
+  <section id="view-join" class="view hidden">
+    <div class="section-head">
+      <button id="join-back" class="back" type="button">← Назад</button>
+      <h1>Присоединение</h1>
+    </div>
+    <p id="join-status" class="status" aria-live="polite">Готово</p>
+
+    <div id="join-offer-wrap" class="card">
+      <label for="offer-input" class="label">Код-приглашение или сообщение</label>
+      <textarea id="offer-input" class="code" rows="6" spellcheck="false"
+        placeholder="Вставьте код-приглашение или сообщение целиком"></textarea>
+      <button id="btn-accept-offer" class="button" type="button">Создать ответ</button>
+    </div>
+
+    <div id="join-answer-wrap" class="card hidden">
+      <div class="label">Ваш ответ</div>
+      <div id="answer-qr" class="qr" aria-label="QR-код ответа"></div>
+      <textarea id="answer-code" class="code" readonly rows="6" aria-label="Код-ответ"></textarea>
+      <div class="row">
+        <button id="btn-copy-answer" class="button secondary" type="button">Скопировать ответ</button>
+        <span id="join-copy-hint" class="hint" aria-live="polite"></span>
+      </div>
+      <p class="hint">Отправьте ответ пригласившему. После этого соединение установится автоматически.</p>
+    </div>
+  </section>
+
+  <section id="view-session" class="view hidden">
+    <div class="section-head">
+      <button id="btn-end-session" class="back" type="button">← Завершить</button>
+      <h1>Сессия</h1>
+    </div>
+    <div class="card peer-card">
+      <div class="eyebrow">Собеседник</div>
+      <div id="peer-name" class="identity-name">…</div>
+      <div class="meta">ID: <code id="peer-id">…</code></div>
+      <div class="safety">
+        <span>Код безопасности</span>
+        <strong id="safety-code">……</strong>
+      </div>
+      <div class="hint">Сверьте этот код с кодом на экране собеседника, прежде чем доверять чату.</div>
+      <div id="session-status" class="status" aria-live="polite">…</div>
+    </div>
+
+    <div class="card chat-card">
+      <div id="messages" class="messages" aria-live="polite">
+        <div id="messages-empty" class="empty">Сообщений пока нет. Напишите первым.</div>
+      </div>
+      <form id="chat-form" class="chat-form">
+        <input id="chat-input" autocomplete="off" placeholder="Сообщение…" aria-label="Сообщение">
+        <button id="btn-send" class="button" type="submit">Отправить</button>
+      </form>
+      <div id="chat-hint" class="hint"></div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    vSIP Desktop preview · WebRTC DataChannel · без собственного сервера и TURN
+  </footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

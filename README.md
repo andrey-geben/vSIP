@@ -124,7 +124,32 @@ Release-сборка подписывается ключом, которого �
 - [DECENTRALIZED_MODEL.md](docs/DECENTRALIZED_MODEL.md) — открытое обсуждение DHT/overlay; в текущий релиз не входит.
 - [SIP_FREEPBX.md](docs/SIP_FREEPBX.md) — настройка SIP-режима.
 - [WINDOWS_CLIENT.md](docs/WINDOWS_CLIENT.md) — сохранённый legacy-клиент на Python/PJSIP.
+- [desktop/README.md](desktop/README.md) — новый **Windows WebRTC preview** (DataChannel-чат с Android; требует Chrome/Edge).
+
+## Windows Desktop (preview)
+
+В каталоге [`desktop/`](desktop/README.md) находится новый Windows-клиент
+на WebRTC: он использует тот же подписанный offer/answer-формат и умеет
+обмениваться сообщениями с Android через DataChannel. Это отдельный
+preview-клиент; старый Windows SIP-софтфон остаётся в `vsip_client.py`.
+
+```powershell
+cd desktop
+python serve.py
+```
+
+`serve.py` открывает отдельное окно Chrome/Edge с локальной страницей
+`http://127.0.0.1:8765/` и флагом, нужным для локальных ICE-кандидатов.
+Сейчас в Windows-клиенте реализован только чат; аудио и видео — следующий
+шаг. Подробности и сценарий проверки в одной Wi-Fi-сети — в
+[desktop/README.md](desktop/README.md).
 
 ## Статус
 
 **1.0.0-alpha1.** Реализованы P2P-чат, аудио/видео WebRTC, ручные и LAN-приглашения, передача приглашений через установленные мессенджеры, опциональный SIP/FreePBX. Проект развивается; API и формат кодов могут меняться до стабильного релиза.
+
+## Лицензия
+
+Проект распространяется под **GNU General Public License v2.0 или любой более поздней версии** (`GPL-2.0-or-later`). Полный текст — в [LICENSE](LICENSE).
+
+Выбор связан с PJSIP, который используется в Android SIP-режиме и старом Windows-софтфоне и распространяется под GPL v2+ либо по коммерческой лицензии. Список основных сторонних компонентов — в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,10 @@
+{
+  "name": "vsip-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local WebRTC DataChannel preview client for vSIP",
+  "scripts": {
+    "test": "node --test tests/protocol.test.js"
+  }
+}
