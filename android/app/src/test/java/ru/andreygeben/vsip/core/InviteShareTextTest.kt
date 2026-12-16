@@ -28,7 +28,7 @@ class InviteShareTextTest {
 
     @Test
     fun connectPromptIsPlainTextWithoutLink() {
-        assertEquals("Выходи на связь", InviteShareText.CALL_TO_CONNECT)
+        assertEquals("Выходи на связь vSip", InviteShareText.CALL_TO_CONNECT)
         assertFalse(InviteShareText.CALL_TO_CONNECT.contains("http"))
     }
 }

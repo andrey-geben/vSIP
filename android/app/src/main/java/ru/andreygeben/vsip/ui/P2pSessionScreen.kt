@@ -456,7 +456,7 @@ private fun SetupContent(
                             context = context,
                         )
                         Text(
-                            text = "Отправьте собеседнику «Выходи на связь», " +
+                            text = "Отправьте собеседнику «Выходи на связь vSip», " +
                                 "затем отдельным сообщением — код приглашения. " +
                                 "После этого вставьте его ответ ниже.",
                             style = MaterialTheme.typography.bodySmall,
@@ -637,7 +637,7 @@ private fun CodeCard(
                     message = InviteShareText.CALL_TO_CONNECT,
                 )
                 Text(
-                    text = "Собеседник получит короткое сообщение «Выходи на связь».",
+                    text = "Собеседник получит короткое сообщение «Выходи на связь vSip».",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
