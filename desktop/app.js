@@ -922,6 +922,20 @@ function bindUi() {
     if (event.key === "Enter") saveName();
     if (event.key === "Escape") $("identity-edit").classList.add("hidden");
   });
+  initSipIntegration();
+}
+
+function initSipIntegration() {
+  const button = $("btn-open-sip");
+  const hint = $("sip-hint");
+  if (window.vsipNative?.openSipClient) {
+    button.addEventListener("click", () => window.vsipNative.openSipClient());
+    hint.textContent = "Откроется отдельное окно SIP-клиента (PJSIP).";
+  } else {
+    button.disabled = true;
+    hint.textContent =
+      "Отдельный SIP-клиент доступен в Windows .exe; браузерный preview — только P2P.";
+  }
 }
 
 async function init() {

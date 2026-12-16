@@ -30,7 +30,22 @@
       "vendor/qrcode.mjs",
       "vendor/qrcode-LICENSE.txt",
       "main.cjs",
+      "preload.cjs",
       "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../dist/VSipClient.exe",
+        "to": "sip/VSipClient.exe"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "licenses/LICENSE"
+      },
+      {
+        "from": "../THIRD_PARTY_NOTICES.md",
+        "to": "licenses/THIRD_PARTY_NOTICES.md"
+      }
     ],
     "win": {
       "target": [
