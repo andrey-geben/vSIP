@@ -124,7 +124,7 @@ Release-сборка подписывается ключом, которого �
 - [DECENTRALIZED_MODEL.md](docs/DECENTRALIZED_MODEL.md) — открытое обсуждение DHT/overlay; в текущий релиз не входит.
 - [SIP_FREEPBX.md](docs/SIP_FREEPBX.md) — настройка SIP-режима.
 - [WINDOWS_CLIENT.md](docs/WINDOWS_CLIENT.md) — сохранённый legacy-клиент на Python/PJSIP.
-- [desktop/README.md](desktop/README.md) — новый **Windows WebRTC preview** (DataChannel-чат с Android; требует Chrome/Edge).
+- [desktop/README.md](desktop/README.md) — новый **Windows WebRTC preview**: portable `.exe` на Electron или браузерный запуск.
 
 ## Windows Desktop (preview)
 
@@ -143,6 +143,8 @@ python serve.py
 Сейчас в Windows-клиенте реализованы чат и голосовые звонки; видео — следующий
 шаг. Подробности и сценарий проверки в одной сети или через интернет — в
 [desktop/README.md](desktop/README.md).
+
+Для запуска без Python и браузера собирается переносимый **`desktop\dist\vSIP-Desktop-0.1.0-portable.exe`** (Electron, собственное окно Chromium/WebRTC). Сборка не подписана, поэтому SmartScreen может показать предупреждение.
 
 Проверено с реальным телефоном HUAWEI nova 12i (Android 12): подписанный
 offer/answer, совпавший код безопасности, чат и голосовой звонок через DataChannel

@@ -14,6 +14,23 @@
 
 ## Запуск
 
+### Готовый `.exe` (Electron)
+
+В `desktop\dist\` собирается переносимый файл **`vSIP-Desktop-0.1.0-portable.exe`**. Ему не нужны Python, Node.js или установленный браузер: внутри Electron-оболочки собственное окно Chromium/WebRTC. Страница загружается через `vsip://app/index.html` (закрытая схема, без локального HTTP-сервера), поэтому origin стабилен и ключ ECDSA в IndexedDB сохраняется между запусками.
+
+Сборка из исходников:
+
+```powershell
+cd desktop
+npm install
+npm start            # запуск Electron-версии для разработки
+npm run dist         # portable .exe в dist/
+```
+
+Сборка не подписана сертификатом: Windows SmartScreen может предупредить при первом запуске. Для прямого ICE-соединения Electron-оболочка выставляет тот же флаг `--disable-features=WebRtcHideLocalIpsWithMdns`.
+
+### Браузерный preview
+
 Нужны Windows 10/11 и установленный Chromium-браузер (Edge или Chrome). Для локального сервера достаточно Python 3; сторонние пакеты не нужны.
 
 ```powershell

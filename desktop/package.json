@@ -1,10 +1,52 @@
 {
   "name": "vsip-desktop",
+  "productName": "vSIP Desktop",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Local WebRTC DataChannel preview client for vSIP",
+  "description": "Windows WebRTC DataChannel client for vSIP",
+  "license": "GPL-2.0-or-later",
+  "main": "main.cjs",
   "scripts": {
-    "test": "node --test tests/protocol.test.js"
+    "start": "electron .",
+    "test": "node --test tests/protocol.test.js",
+    "dist": "electron-builder --win portable"
+  },
+  "build": {
+    "appId": "ru.andreygeben.vsip.desktop",
+    "productName": "vSIP Desktop",
+    "artifactName": "vSIP-Desktop-${version}-${os}-${arch}.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "index.html",
+      "app.js",
+      "style.css",
+      "identity.js",
+      "protocol.js",
+      "vendor/qrcode.mjs",
+      "vendor/qrcode-LICENSE.txt",
+      "main.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "../app.ico"
+    },
+    "portable": {
+      "artifactName": "vSIP-Desktop-${version}-portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
   }
 }
