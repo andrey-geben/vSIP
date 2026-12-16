@@ -588,6 +588,10 @@ private fun CodeCard(
     val qr = remember(code) { QrCode.encode(code) }
     val isAnswer = title.contains("ответ", ignoreCase = true)
     val codeMessage = remember(code) { InviteShareText.forSharing(code) }
+    var callSent by remember(code) { mutableStateOf(false) }
+    var chosenTarget by remember(code) {
+        mutableStateOf<ShareTargets.Target?>(null)
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -625,81 +629,111 @@ private fun CodeCard(
             } else {
                 "Код приглашения vSIP"
             }
-            if (!isAnswer) {
-                Text(
-                    text = "1. Позвать",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                ShareTargetRow(
-                    context = context,
-                    subject = "Вызов на связь vSIP",
-                    message = InviteShareText.CALL_TO_CONNECT,
-                )
-                Text(
-                    text = "Собеседник получит короткое сообщение «Выходи на связь vSip».",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    text = "2. Код приглашения",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
+            if (isAnswer) {
                 Text(
                     text = "Отправить код ответа",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
-            }
-            ShareTargetRow(
-                context = context,
-                subject = shareSubject,
-                message = codeMessage,
-            )
-            Text(
-                text = if (isAnswer) {
-                    "Отправьте ответ одним сообщением с кодом через MAX, ВК " +
-                        "или Telegram. Получатель вставит его в приложении."
-                } else {
-                    "Это второе сообщение — только код приглашения, без ссылок " +
-                        "и инструкций по установке. MAX, ВК и Telegram откроют " +
-                        "диалог; выберите получателя."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        val clipboard = context.getSystemService(
-                            Context.CLIPBOARD_SERVICE
-                        ) as ClipboardManager
-                        clipboard.setPrimaryClip(
-                            ClipData.newPlainText(title, codeMessage)
-                        )
-                        Toast.makeText(
-                            context,
-                            if (isAnswer) "Ответ скопирован"
-                            else "Код приглашения скопирован",
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("Скопировать")
+                ShareTargetRow { target ->
+                    ShareTargets.share(
+                        context, target, shareSubject, codeMessage
+                    )
                 }
-                OutlinedButton(
+                Text(
+                    text = "Отправьте ответ одним сообщением с кодом через " +
+                        "MAX, ВК или Telegram. Получатель вставит его в приложении.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else if (!callSent) {
+                Text(
+                    text = "Позвать на связь",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                ShareTargetRow { target ->
+                    chosenTarget = target
+                    callSent = true
+                    ShareTargets.share(
+                        context,
+                        target,
+                        "Вызов на связь vSIP",
+                        InviteShareText.CALL_TO_CONNECT,
+                    )
+                }
+                Text(
+                    text = "Одно нажатие — в выбранный мессенджер уйдёт " +
+                        "«Выходи на связь vSip». После возврата в vSIP появится " +
+                        "кнопка «Отправить код».",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    text = "Код приглашения",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Button(
                     onClick = {
-                        ShareTargets.shareAny(context, shareSubject, codeMessage)
+                        val target = chosenTarget
+                        if (target != null) {
+                            ShareTargets.share(
+                                context, target, shareSubject, codeMessage
+                            )
+                        } else {
+                            ShareTargets.shareAny(
+                                context, shareSubject, codeMessage
+                            )
+                        }
                     },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text("Поделиться")
+                    Text("Отправить код")
+                }
+                Text(
+                    text = "Сообщение «Выходи на связь vSip» отправлено через " +
+                        "${chosenTarget?.label ?: "мессенджер"}. Теперь отправьте " +
+                        "отдельным сообщением только код приглашения.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (isAnswer || callSent) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(
+                                Context.CLIPBOARD_SERVICE
+                            ) as ClipboardManager
+                            clipboard.setPrimaryClip(
+                                ClipData.newPlainText(title, codeMessage)
+                            )
+                            Toast.makeText(
+                                context,
+                                if (isAnswer) "Ответ скопирован"
+                                else "Код приглашения скопирован",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Скопировать")
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            ShareTargets.shareAny(
+                                context, shareSubject, codeMessage
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Поделиться")
+                    }
                 }
             }
         }
@@ -708,9 +742,7 @@ private fun CodeCard(
 
 @Composable
 private fun ShareTargetRow(
-    context: Context,
-    subject: String,
-    message: String,
+    onTarget: (ShareTargets.Target) -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -719,7 +751,7 @@ private fun ShareTargetRow(
         ShareTargets.PRIORITY.forEach { target ->
             OutlinedButton(
                 onClick = {
-                    ShareTargets.share(context, target, subject, message)
+                    onTarget(target)
                 },
                 modifier = Modifier.weight(1f),
             ) {
