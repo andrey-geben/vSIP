@@ -228,6 +228,8 @@ class SipBridge:
         self._commands = queue.Queue()
         self._stopped = False
         self._register_requested = False
+        self.transport_name = os.environ.get("VSIP_SIP_TRANSPORT", "UDP").upper()
+        self.transport_id = None
 
     def emit(self, event, **payload):
         line = json.dumps({"event": event, **payload}, ensure_ascii=False)
@@ -235,14 +237,14 @@ class SipBridge:
             print(line, flush=True)
 
     def send_config(self):
-        self.emit(
-            "config",
+            self.emit(
+                "config",
             server=self.cfg.server,
             port=str(self.cfg.port),
             localPort=str(self.cfg.local_port),
             user=self.cfg.user,
             hasPassword=bool(self.cfg.password),
-            transport="UDP",
+                transport=self.transport_name,
             localIp=self.cfg.local_ip,
         )
 
@@ -255,7 +257,7 @@ class SipBridge:
             ep_cfg.uaConfig.threadCnt = 0
             ep_cfg.uaConfig.mainThreadOnly = True
             ep_cfg.logConfig.consoleLevel = 0
-            ep_cfg.logConfig.level = 3
+            ep_cfg.logConfig.level = int(os.environ.get("VSIP_SIP_LOG_LEVEL", "3"))
             try:
                 logs = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "vSIP Desktop" / "logs"
                 logs.mkdir(parents=True, exist_ok=True)
@@ -279,12 +281,21 @@ class SipBridge:
                 self.emit("error", message=f"audio config: {error}")
             self.ep.libInit(ep_cfg)
             local_port = int(self.cfg.local_port or 5060)
+            transport_type = pj.PJSIP_TRANSPORT_UDP
+            if self.transport_name == "TCP":
+                transport_type = pj.PJSIP_TRANSPORT_TCP
+            elif self.transport_name == "TLS":
+                transport_type = pj.PJSIP_TRANSPORT_TLS
             last_error = None
             for port in (local_port, 0):
                 try:
                     tc = pj.TransportConfig()
                     tc.port = port
-                    self.ep.transportCreate(pj.PJSIP_TRANSPORT_UDP, tc)
+                    if transport_type == pj.PJSIP_TRANSPORT_TLS:
+                        # FreePBX often uses a self-signed certificate; the
+                        # media is still DTLS-SRTP encrypted by PJSIP.
+                        tc.tlsConfig.verifyServer = False
+                    self.transport_id = self.ep.transportCreate(transport_type, tc)
                     last_error = None
                     break
                 except Exception as error:
@@ -331,6 +342,8 @@ class SipBridge:
             self.reg_port = str(port)
             self.emit("registration", status="registering", code=0, reason="", active=False)
             acc_cfg = pj.AccountConfig()
+            if self.transport_id is not None:
+                acc_cfg.sipConfig.transportId = self.transport_id
             acc_cfg.idUri = f"sip:{self.cfg.user}@{hostport}"
             acc_cfg.regConfig.registrarUri = f"sip:{hostport}"
             acc_cfg.sipConfig.authCreds.append(
