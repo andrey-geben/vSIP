@@ -36,6 +36,7 @@ body {
 }
 
 .shell > :not(.sip-sidebar) { grid-column: 1; }
+.main-column { min-width: 0; }
 
 .top {
   display: flex;

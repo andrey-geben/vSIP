@@ -59,13 +59,18 @@ class BridgeCall(pj.Call):
     def call_info(self):
         try:
             info = self.getInfo()
+            state = int(info.state)
+            last_code = int(getattr(info, "lastStatusCode", 0) or 0)
+            last_reason = str(getattr(info, "lastReason", "") or "")
+            state_text = str(info.stateText or "")
             return {
                 "id": self.uid,
                 "direction": self.direction,
-                "state": STATE_NAMES.get(int(info.state), "unknown"),
+                "state": STATE_NAMES.get(state, "unknown"),
                 "remote": str(info.remoteUri or ""),
                 "remoteName": str(getattr(info, "remoteName", "") or ""),
-                "reason": str(info.stateText or ""),
+                "reason": last_reason if state == pj.PJSIP_INV_STATE_DISCONNECTED and last_reason else state_text,
+                "statusCode": last_code,
                 "muted": bool(self._mic_muted),
                 "held": bool(self._held),
             }
@@ -77,6 +82,7 @@ class BridgeCall(pj.Call):
                 "remote": "",
                 "remoteName": "",
                 "reason": "",
+                "statusCode": 0,
                 "muted": bool(self._mic_muted),
                 "held": bool(self._held),
             }

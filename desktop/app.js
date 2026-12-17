@@ -1129,16 +1129,17 @@ function handleSipEvent(event) {
   } else if (event.event === "registration") {
     setSipRegistration(event);
   } else if (event.event === "call") {
+    const knownCall = sipUi.call && sipUi.call.id === event.id;
     if (event.state === "disconnected") {
-      if (sipUi.call && sipUi.call.id !== event.id) {
-        sipUi.call = { ...event };
-      } else {
-        sipUi.call = { ...event };
-      }
+      if (!knownCall) return;
+      sipUi.call = { ...event };
       finishSipCall();
       return;
     }
-    if (!sipUi.call || sipUi.call.id !== event.id) {
+    // События неизвестного вызова не должны ломать уже активный звонок
+    // (например, 486 на внутренний цикл собственного номера).
+    if (!knownCall) {
+      if (sipUi.call) return;
       sipUi.callStartedAt = Date.now();
       sipUi.startedAt = 0;
     }
