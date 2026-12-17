@@ -54,7 +54,7 @@
     <div class="card prose">
       <h2>Что происходит</h2>
       <p>Коды offer/answer подписаны ключом устройства, SDP сжат и упакован в обычный текст. Между устройствами устанавливается прямой WebRTC DataChannel через публичный STUN; собственного сервера и TURN нет.</p>
-      <p>Сейчас это preview Windows-клиента: <strong>чат и голосовые звонки</strong>. Видео в Windows-клиенте ещё не реализовано; его можно добавить следующим шагом. Код использует тот же формат, что Android-приложение vSIP.</p>
+      <p>Сейчас это preview Windows-клиента: <strong>чат, голосовые и видеозвонки</strong>. Код использует тот же формат, что Android-приложение vSIP.</p>
       <p class="hint">Если устройства в одной Wi-Fi-сети, соединение обычно устанавливается по локальным ICE-кандидатам. За симметричным NAT без TURN соединение может не установиться.</p>
     </div>
   </section>
@@ -131,11 +131,16 @@
       <div class="eyebrow">Звонок</div>
       <div id="call-title" class="call-title" aria-live="polite">…</div>
       <div id="call-subtitle" class="call-subtitle"></div>
+      <div id="video-area" class="video-area hidden">
+        <video id="remote-video" class="remote-video" autoplay playsinline muted></video>
+        <video id="local-video" class="local-video" autoplay playsinline muted></video>
+      </div>
       <div class="call-actions">
         <button id="btn-call-accept" class="button hidden" type="button">Принять</button>
         <button id="btn-call-reject" class="button danger hidden" type="button">Отклонить</button>
         <button id="btn-call-cancel" class="button danger hidden" type="button">Отменить</button>
         <button id="btn-call-mute" class="button secondary hidden" type="button">Мик. вкл.</button>
+        <button id="btn-call-video" class="button secondary hidden" type="button">Камера вкл.</button>
         <button id="btn-call-hangup" class="button danger hidden" type="button">Завершить</button>
       </div>
       <div id="call-note" class="hint"></div>
@@ -145,7 +150,10 @@
     <div id="chat-card" class="card chat-card">
       <div class="chat-toolbar">
         <span class="eyebrow">Чат vSIP</span>
-        <button id="btn-call-audio" class="button small" type="button" disabled>Голосовой звонок</button>
+        <div class="chat-call-buttons">
+          <button id="btn-call-audio" class="button small" type="button" disabled>Голос</button>
+          <button id="btn-call-video-start" class="button small" type="button" disabled>Видео</button>
+        </div>
       </div>
       <div id="messages" class="messages" aria-live="polite">
         <div id="messages-empty" class="empty">Сообщений пока нет. Напишите первым.</div>
@@ -185,7 +193,7 @@
     <div class="card prose">
       <h2>Ограничения</h2>
       <ul>
-        <li>Видеозвонки в Windows-клиенте пока не поддерживаются.</li>
+        <li>Для видеозвонка нужен доступ к камере: разрешите его в приложении, когда появится системный запрос.</li>
         <li>Нет собственного сервера и TURN. Связь возможна только напрямую; за симметричным NAT/CGNAT соединение может не установиться.</li>
         <li>Пока P2P-канал не открыт, сообщения не доставляются; офлайн-очереди и push-уведомлений нет.</li>
         <li>Сетевые участники видят IP-адреса друг друга; полной анонимности нет.</li>
