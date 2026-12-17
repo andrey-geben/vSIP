@@ -922,20 +922,327 @@ function bindUi() {
     if (event.key === "Enter") saveName();
     if (event.key === "Escape") $("identity-edit").classList.add("hidden");
   });
-  initSipIntegration();
+  initSipSidebar();
 }
 
-function initSipIntegration() {
-  const button = $("btn-open-sip");
-  const hint = $("sip-hint");
-  if (window.vsipNative?.openSipClient) {
-    button.addEventListener("click", () => window.vsipNative.openSipClient());
-    hint.textContent = "Откроется отдельное окно SIP-клиента (PJSIP).";
-  } else {
-    button.disabled = true;
-    hint.textContent =
-      "Отдельный SIP-клиент доступен в Windows .exe; браузерный preview — только P2P.";
+const SIP_HISTORY_KEY = "vsip-sip-history-v1";
+const sipUi = {
+  available: false,
+  registered: false,
+  config: {},
+  call: null,
+  startedAt: 0,
+  callStartedAt: 0,
+  history: [],
+  errorTimer: null,
+};
+
+function loadSipHistory() {
+  try {
+    const value = JSON.parse(localStorage.getItem(SIP_HISTORY_KEY) || "[]");
+    return Array.isArray(value) ? value.filter((item) => item && typeof item === "object") : [];
+  } catch {
+    return [];
   }
+}
+
+function saveSipHistory() {
+  try {
+    localStorage.setItem(SIP_HISTORY_KEY, JSON.stringify(sipUi.history.slice(0, 30)));
+  } catch {
+    // storage may be disabled
+  }
+}
+
+function showSipError(message) {
+  const element = $("sip-bridge-error");
+  if (!element) return;
+  element.textContent = message;
+  element.classList.remove("hidden");
+  window.clearTimeout(sipUi.errorTimer);
+  sipUi.errorTimer = window.setTimeout(() => element.classList.add("hidden"), 10000);
+}
+
+function sipSend(command) {
+  if (!window.vsipNative?.sipCommand) return;
+  void window.vsipNative.sipCommand(command).catch((error) => {
+    showSipError(`SIP: ${errorText(error)}`);
+  });
+}
+
+function sipTime(ms) {
+  try {
+    return new Date(ms).toLocaleString("ru-RU", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "—";
+  }
+}
+
+function sipDuration(seconds) {
+  const value = Math.max(0, Math.floor(seconds || 0));
+  return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+}
+
+function cleanSipRemote(remote) {
+  let value = String(remote || "").trim().replace(/^<|>$/g, "");
+  value = value.replace(/^(sips?):/i, "");
+  const user = value.match(/^([^@;?]+)@/);
+  if (user) return user[1];
+  return value.split(/[;?]/)[0] || "—";
+}
+
+function fillSipConfig(config) {
+  sipUi.config = { ...sipUi.config, ...config };
+  $("sip-server").value = config.server ?? "";
+  $("sip-port").value = config.port ?? "5060";
+  $("sip-local-port").value = config.localPort ?? "5060";
+  $("sip-user").value = config.user ?? "";
+  $("sip-password").value = "";
+  $("sip-password").placeholder = config.hasPassword ? "сохранённый" : "пароль";
+  $("sip-account-label").textContent = config.user
+    ? `${config.user}@${config.server}:${config.port}`
+    : "SIP-клиент";
+}
+
+function setSipRegistration(event) {
+  const status = event.status || "unregistered";
+  sipUi.registered = status === "registered";
+  const dot = $("sip-status-dot");
+  dot.className = "sip-status-dot";
+  let label = "Не зарегистрирован";
+  if (status === "registering") {
+    dot.classList.add("pending");
+    label = "Регистрация…";
+  } else if (status === "registered") {
+    dot.classList.add("registered");
+    label = "Зарегистрирован";
+  } else if (status === "failed") {
+    dot.classList.add("failed");
+    label = `Ошибка регистрации: ${event.code || ""} ${event.reason || ""}`.trim();
+  }
+  $("sip-status-text").textContent = label;
+  $("btn-sip-unregister").classList.toggle("hidden", !sipUi.registered);
+  $("btn-sip-call").disabled = !sipUi.registered || Boolean(sipUi.call);
+}
+
+function renderSipCall() {
+  const call = sipUi.call;
+  const card = $("sip-call-card");
+  const idle = $("sip-idle");
+  if (!call) {
+    card.classList.add("hidden");
+    idle.classList.remove("hidden");
+    $("sip-call-timer").textContent = "00:00";
+    return;
+  }
+  idle.classList.add("hidden");
+  card.classList.remove("hidden");
+  const stateLabels = {
+    incoming: "Входящий звонок",
+    calling: "Вызов…",
+    early: "Гудки…",
+    connecting: "Соединение…",
+    confirmed: call.held ? "На удержании" : "Разговор",
+  };
+  $("sip-call-kind").textContent =
+    call.direction === "in" ? "Входящий звонок" : "Исходящий звонок";
+  $("sip-call-remote").textContent =
+    call.remoteName || cleanSipRemote(call.remote);
+  $("sip-call-state").textContent = stateLabels[call.state] || call.state || "";
+  const incoming = call.state === "incoming";
+  const confirmed = call.state === "confirmed";
+  $("sip-incoming-actions").classList.toggle("hidden", !incoming);
+  $("sip-active-actions").classList.toggle("hidden", incoming);
+  $("btn-sip-mute").textContent = call.muted ? "Мик. выкл." : "Микрофон";
+  $("btn-sip-mute").disabled = !confirmed;
+  $("btn-sip-hold").textContent = call.held ? "Возобновить" : "Удержать";
+  $("btn-sip-hold").disabled = !confirmed;
+  $("sip-dtmf-details").classList.toggle("hidden", !confirmed);
+  $("sip-transfer-details").classList.toggle("hidden", !confirmed);
+  $("btn-sip-call").disabled = !sipUi.registered || Boolean(sipUi.call);
+  $("sip-call-timer").textContent = sipUi.startedAt
+    ? sipDuration((Date.now() - sipUi.startedAt) / 1000)
+    : "00:00";
+}
+
+function renderSipHistory() {
+  const list = $("sip-history-list");
+  if (!list) return;
+  list.replaceChildren();
+  if (!sipUi.history.length) {
+    const empty = document.createElement("div");
+    empty.className = "hint";
+    empty.textContent = "Пока пусто.";
+    list.append(empty);
+    return;
+  }
+  for (const item of sipUi.history.slice(0, 10)) {
+    const row = document.createElement("div");
+    row.className = "sip-history-item";
+    const remote = document.createElement("div");
+    remote.className = "remote";
+    remote.textContent = `${item.direction === "in" ? "←" : "→"} ${item.remote || "—"}`;
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = `${sipTime(item.at)} · ${
+      item.durationSec ? sipDuration(item.durationSec) : "без разговора"
+    }`;
+    meta.title = item.reason || "";
+    row.append(remote, meta);
+    list.append(row);
+  }
+}
+
+function finishSipCall() {
+  const call = sipUi.call;
+  if (call) {
+    sipUi.history.unshift({
+      remote: call.remoteName || cleanSipRemote(call.remote),
+      direction: call.direction,
+      at: sipUi.callStartedAt || Date.now(),
+      durationSec: sipUi.startedAt
+        ? Math.max(0, Math.floor((Date.now() - sipUi.startedAt) / 1000))
+        : 0,
+      reason: call.reason || "",
+    });
+    sipUi.history = sipUi.history.slice(0, 30);
+    saveSipHistory();
+    renderSipHistory();
+  }
+  sipUi.call = null;
+  sipUi.startedAt = 0;
+  sipUi.callStartedAt = 0;
+  renderSipCall();
+  renderSipHistory();
+}
+
+function handleSipEvent(event) {
+  if (!event || typeof event !== "object") return;
+  if (event.event === "config") {
+    fillSipConfig(event);
+  } else if (event.event === "registration") {
+    setSipRegistration(event);
+  } else if (event.event === "call") {
+    if (event.state === "disconnected") {
+      if (sipUi.call && sipUi.call.id !== event.id) {
+        sipUi.call = { ...event };
+      } else {
+        sipUi.call = { ...event };
+      }
+      finishSipCall();
+      return;
+    }
+    if (!sipUi.call || sipUi.call.id !== event.id) {
+      sipUi.callStartedAt = Date.now();
+      sipUi.startedAt = 0;
+    }
+    sipUi.call = { ...event };
+    if (event.state === "confirmed" && !sipUi.startedAt) {
+      sipUi.startedAt = Date.now();
+    }
+    renderSipCall();
+  } else if (event.event === "state") {
+    if (typeof event.muted === "boolean" && sipUi.call) {
+      sipUi.call.muted = event.muted;
+      renderSipCall();
+    }
+  } else if (event.event === "error") {
+    showSipError(event.message || "Ошибка SIP");
+  } else if (event.event === "bridge-exit") {
+    showSipError(
+      "SIP-мост остановлен" + (event.message ? `: ${event.message.slice(-200)}` : ""),
+    );
+    sipUi.registered = false;
+    setSipRegistration({ status: "unregistered" });
+  }
+}
+
+function initSipSidebar() {
+  const sidebar = $("sip-sidebar");
+  const native = window.vsipNative;
+  if (!native?.sipStart || !native?.sipCommand || !native?.onSipEvent) {
+    $("sip-unavailable").classList.remove("hidden");
+    sidebar.querySelectorAll("button, input").forEach((element) => {
+      element.disabled = true;
+    });
+    return;
+  }
+  sipUi.available = true;
+  sipUi.history = loadSipHistory();
+  for (const digit of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "sip-key";
+    button.textContent = digit;
+    button.addEventListener("click", () => {
+      const target = $("sip-target");
+      target.value += digit;
+      target.focus();
+    });
+    $("sip-keypad").append(button);
+  }
+  const register = () => {
+    const settings = {
+      server: $("sip-server").value.trim(),
+      port: $("sip-port").value.trim(),
+      local_port: $("sip-local-port").value.trim(),
+      user: $("sip-user").value.trim(),
+      password: $("sip-password").value,
+    };
+    sipSend({ cmd: "register", settings });
+    $("sip-password").value = "";
+  };
+  const call = () => {
+    const target = $("sip-target").value.trim();
+    if (!target) return;
+    sipSend({ cmd: "call", target });
+  };
+  $("btn-sip-register").addEventListener("click", register);
+  $("btn-sip-save").addEventListener("click", register);
+  $("btn-sip-unregister").addEventListener("click", () => sipSend({ cmd: "unregister" }));
+  $("btn-sip-call").addEventListener("click", call);
+  $("sip-target").addEventListener("keydown", (event) => {
+    if (event.key === "Enter") call();
+  });
+  $("btn-sip-answer").addEventListener("click", () => sipSend({ cmd: "answer" }));
+  $("btn-sip-reject").addEventListener("click", () => sipSend({ cmd: "hangup" }));
+  $("btn-sip-hangup").addEventListener("click", () => sipSend({ cmd: "hangup" }));
+  $("btn-sip-mute").addEventListener("click", () => {
+    sipSend({ cmd: "mute", muted: !sipUi.call?.muted });
+  });
+  $("btn-sip-hold").addEventListener("click", () => {
+    sipSend({ cmd: "hold", held: !sipUi.call?.held });
+  });
+  $("btn-sip-dtmf-send").addEventListener("click", () => {
+    const digits = $("sip-dtmf-input").value.trim();
+    if (!digits) return;
+    sipSend({ cmd: "dtmf", digits });
+    $("sip-dtmf-input").value = "";
+  });
+  $("btn-sip-transfer").addEventListener("click", () => {
+    const target = $("sip-transfer-input").value.trim();
+    if (!target) return;
+    sipSend({ cmd: "transfer", target });
+    $("sip-transfer-input").value = "";
+  });
+  window.setInterval(() => {
+    if (sipUi.call?.state === "confirmed" && sipUi.startedAt) {
+      $("sip-call-timer").textContent = sipDuration(
+        (Date.now() - sipUi.startedAt) / 1000,
+      );
+    }
+  }, 500);
+  renderSipHistory();
+  $("btn-sip-call").disabled = true;
+  native.onSipEvent(handleSipEvent);
+  void native.sipStart().then((ok) => {
+    if (!ok) showSipError("Не удалось запустить SIP-мост");
+  }).catch((error) => showSipError(`SIP: ${errorText(error)}`));
 }
 
 async function init() {

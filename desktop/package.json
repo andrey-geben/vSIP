@@ -35,6 +35,10 @@
     ],
     "extraResources": [
       {
+        "from": "dist/sip-bridge/sip_bridge.exe",
+        "to": "sip-bridge/sip_bridge.exe"
+      },
+      {
         "from": "../dist/VSipClient.exe",
         "to": "sip/VSipClient.exe"
       },

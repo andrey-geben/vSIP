@@ -50,13 +50,6 @@
         <span class="choice-text">Вставьте код с телефона или другого vSIP-устройства и создайте ответ.</span>
       </button>
     </div>
-    <div class="card prose sip-card">
-      <div class="eyebrow">FreePBX / SIP</div>
-      <h2>Отдельный SIP-клиент</h2>
-      <p>Телефония через FreePBX/Asterisk: регистрация на АТС, входящие и исходящие аудиозвонки. Работает в отдельном окне на движке PJSIP и не зависит от P2P-сеанса.</p>
-      <button id="btn-open-sip" class="button" type="button">Открыть SIP-клиент</button>
-      <div id="sip-hint" class="hint"></div>
-    </div>
     <div class="card prose">
       <h2>Что происходит</h2>
       <p>Коды offer/answer подписаны ключом устройства, SDP сжат и упакован в обычный текст. Между устройствами устанавливается прямой WebRTC DataChannel через публичный STUN; собственного сервера и TURN нет.</p>
@@ -214,6 +207,84 @@
       <p>Сторонние компоненты: Chromium/WebRTC (BSD и другие лицензии), Electron (MIT), qrcode-generator 2.0.4 (MIT). Уведомления — в <code>THIRD_PARTY_NOTICES.md</code> и файлах лицензий в составе дистрибутива.</p>
     </div>
   </section>
+
+  <aside id="sip-sidebar" class="sip-sidebar" aria-label="SIP-телефония">
+    <div class="sip-head">
+      <div>
+        <div class="eyebrow">SIP / FreePBX</div>
+        <div id="sip-account-label" class="sip-account-label">SIP-клиент</div>
+      </div>
+      <span id="sip-status-dot" class="sip-status-dot" title="Не зарегистрирован"></span>
+    </div>
+    <div id="sip-status-text" class="sip-status-text">Не зарегистрирован</div>
+    <div id="sip-unavailable" class="sip-notice hidden">
+      Встроенный SIP-клиент доступен только в Windows-приложении (Electron).
+    </div>
+    <div id="sip-bridge-error" class="sip-notice error hidden" role="alert"></div>
+
+    <div class="sip-card">
+      <div class="sip-row">
+        <button id="btn-sip-register" class="button small" type="button">Зарегистрироваться</button>
+        <button id="btn-sip-unregister" class="button small secondary hidden" type="button">Выйти из сети</button>
+      </div>
+      <details id="sip-settings-details" class="sip-details">
+        <summary>Настройки АТС</summary>
+        <div class="sip-settings-grid">
+          <label>Сервер <input id="sip-server" autocomplete="off" placeholder="217.114.243.45"></label>
+          <label>Порт <input id="sip-port" inputmode="numeric" autocomplete="off" placeholder="5060"></label>
+          <label>Логин <input id="sip-user" autocomplete="off" placeholder="номер"></label>
+          <label>Пароль <input id="sip-password" type="password" autocomplete="off" placeholder="сохранённый"></label>
+          <label>Локальный порт <input id="sip-local-port" inputmode="numeric" autocomplete="off" placeholder="5060"></label>
+        </div>
+        <button id="btn-sip-save" class="button small" type="button">Сохранить и зарегистрировать</button>
+        <div class="hint">Пароль хранится в Windows DPAPI и не показывается. Пустое поле — оставить сохранённый.</div>
+      </details>
+    </div>
+
+    <div id="sip-idle" class="sip-card">
+      <label class="label" for="sip-target">Номер или SIP URI</label>
+      <input id="sip-target" class="sip-input" inputmode="tel" autocomplete="off" placeholder="например, 100">
+      <div id="sip-keypad" class="sip-keypad"></div>
+      <button id="btn-sip-call" class="button" type="button">Позвонить</button>
+    </div>
+
+    <div id="sip-call-card" class="sip-card hidden">
+      <div id="sip-call-kind" class="eyebrow">…</div>
+      <div id="sip-call-remote" class="sip-call-remote">…</div>
+      <div id="sip-call-state" class="sip-call-state">…</div>
+      <div id="sip-call-timer" class="sip-call-timer">00:00</div>
+      <div id="sip-incoming-actions" class="sip-call-actions hidden">
+        <button id="btn-sip-answer" class="button" type="button">Принять</button>
+        <button id="btn-sip-reject" class="button danger" type="button">Отклонить</button>
+      </div>
+      <div id="sip-active-actions" class="sip-call-actions hidden">
+        <button id="btn-sip-mute" class="button secondary" type="button">Микрофон</button>
+        <button id="btn-sip-hold" class="button secondary" type="button">Удержать</button>
+        <button id="btn-sip-hangup" class="button danger" type="button">Завершить</button>
+      </div>
+      <details id="sip-dtmf-details" class="sip-details hidden">
+        <summary>DTMF</summary>
+        <div class="sip-dtmf-row">
+          <input id="sip-dtmf-input" class="sip-input" inputmode="numeric" placeholder="цифры">
+          <button id="btn-sip-dtmf-send" class="button small secondary" type="button">Отправить</button>
+        </div>
+      </details>
+      <details id="sip-transfer-details" class="sip-details hidden">
+        <summary>Перевод вызова</summary>
+        <div class="sip-dtmf-row">
+          <input id="sip-transfer-input" class="sip-input" placeholder="номер или URI">
+          <button id="btn-sip-transfer" class="button small secondary" type="button">Перевести</button>
+        </div>
+      </details>
+    </div>
+
+    <div class="sip-history">
+      <div class="eyebrow">Последние SIP-звонки</div>
+      <div id="sip-history-list" class="sip-history-list">
+        <div class="hint">Пока пусто.</div>
+      </div>
+    </div>
+  </aside>
 
   <footer class="footer">
     vSIP Desktop 0.1.0 · © 2026 Andrew Genben · GPL-2.0-or-later · WebRTC напрямую, без TURN
