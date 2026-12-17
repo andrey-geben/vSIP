@@ -359,7 +359,7 @@ class SipBridge:
         target = str(target).strip()
         if target.lower().startswith(("sip:", "sips:")):
             return target
-        if target.isdigit() or target.startswith("+"):
+        if target.isdigit() or target.startswith(("+", "*", "#")):
             host = self.domain or self.cfg.server
             return f"sip:{target}@{self._host_port(host, self.reg_port)}"
         return f"sip:{target}"

@@ -112,37 +112,6 @@ function installPermissions() {
   });
 }
 
-function resolveSipClient() {
-  const candidates = [];
-  if (app.isPackaged) {
-    candidates.push(path.join(process.resourcesPath, "sip", "VSipClient.exe"));
-  }
-  candidates.push(path.join(ROOT, "..", "dist", "VSipClient.exe"));
-  candidates.push(path.join(ROOT, "sip", "VSipClient.exe"));
-  return candidates.find((candidate) => {
-    try {
-      return fsSync.statSync(candidate).isFile();
-    } catch {
-      return false;
-    }
-  });
-}
-
-function openSipClient() {
-  const sipPath = resolveSipClient();
-  if (!sipPath) {
-    dialog.showErrorBox(
-      "vSIP SIP",
-      "В эту сборку не включён SIP-клиент VSipClient.exe. " +
-        "Соберите legacy-клиент по docs/WINDOWS_CLIENT.md и повторите сборку.",
-    );
-    return;
-  }
-  void shell.openPath(sipPath).then((error) => {
-    if (error) dialog.showErrorBox("vSIP SIP", error);
-  });
-}
-
 function resolveSipBridge() {
   const candidates = [];
   if (app.isPackaged) {
@@ -282,10 +251,6 @@ if (!gotLock) {
   app.whenReady().then(() => {
     installProtocol();
     installPermissions();
-    ipcMain.on("open-sip", (event) => {
-      if (!event.senderFrame?.url?.startsWith(`${ORIGIN}/`)) return;
-      openSipClient();
-    });
     ipcMain.handle("sip-start", (event) => {
       if (!event.senderFrame?.url?.startsWith(`${ORIGIN}/`)) return false;
       return startSipBridge();

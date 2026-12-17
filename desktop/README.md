@@ -29,7 +29,7 @@ npm run dist         # portable .exe в dist/
 
 Сборка не подписана сертификатом: Windows SmartScreen может предупредить при первом запуске. Для прямого ICE-соединения Electron-оболочка выставляет тот же флаг `--disable-features=WebRtcHideLocalIpsWithMdns`.
 
-В Windows-сборку также включается legacy SIP-клиент `VSipClient.exe` (PJSIP). На главной странице есть карточка **«FreePBX / SIP»** с кнопкой **«Открыть SIP-клиент»** — открывается отдельное окно SIP-телефонии; P2P-чат/звонки и SIP-режим работают независимо. Для сборки `.exe` нужен готовый `../dist/VSipClient.exe` (см. [docs/WINDOWS_CLIENT.md](../docs/WINDOWS_CLIENT.md)).
+В Windows-сборку встроена **боковая панель SIP / FreePBX**. Она работает через фоновый PJSIP-мост `sip_bridge.exe`: регистрация на АТС, наборник, экран входящего/активного звонка, микрофон, удержание, DTMF, перевод и история звонков. P2P-чат/звонки и SIP-режим работают независимо. Для сборки `.exe` нужен `desktop/dist/sip-bridge/sip_bridge.exe` (собирается из `sip_bridge.py`), а старый `VSipClient.exe` в сборку больше не входит.
 
 ### Браузерный preview
 

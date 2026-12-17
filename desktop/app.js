@@ -1038,6 +1038,7 @@ function renderSipCall() {
     card.classList.add("hidden");
     idle.classList.remove("hidden");
     $("sip-call-timer").textContent = "00:00";
+    $("btn-sip-call").disabled = !sipUi.registered;
     return;
   }
   idle.classList.add("hidden");
